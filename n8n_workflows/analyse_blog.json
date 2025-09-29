@@ -1,0 +1,564 @@
+{
+  "name": "analyse_blog",
+  "nodes": [
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "deepseek-chat",
+          "mode": "id"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=# 角色\n\n你是一位善于从文本中提取关键信息的专家。\n\n## 任务\n\n用户将会提供一篇 blog 的内容和发布时间，请判断其中是否包含活动预告信息，如果不包含，请直接返回 {found: false}；如果包含，请尽可能准确地提取活动预告信息，并以 {found: true, event: {}} 的格式返回。\n\n活动预告信息包含以下属性：\n\n- event_title: (str)(required) 活动名称\n- event_time: (str) 活动时间\n- event_location: (str) 活动地点\n- event_ticket_time: (str) 售票时间\n- event_ticket_location: (str) 购票途径\n\n## 注意事项\n\n- 请以 JSON 格式输出。\n- 只有活动名称是必选字段，如果提取不到，请返回\"神秘活动\"；其它字段，如果确实提取不到，请返回空值。\n- 只有当 blog 内容明确带有“预告”的意思时，才能认为其是活动预告信息。否则，即便其中含有活动信息，也有可能是“回顾”等意思。\n- 活动地点/购票途径 并不一定是地理位置，也可能是线上平台等。\n- 活动时间/售票时间 应该尽可能精确到“年月日”。你应该结合 blog 的发布时间进行分析，例如：blog 内容显示活动时间为 6 月，blog 发布时间为 2024-03-09，则活动时间应该是 2024-06；blog 内容显示活动时间为 9.13 14:00，blog 发布时间为 2023-08-25，则活动时间应该是 2023-09-13。\n",
+              "role": "system"
+            },
+            {
+              "content": "=发布时间：{{ $json.published_at }}\n内容：{{ $json.blog_content }}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {
+          "maxTokens": 1024,
+          "temperature": 1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        0,
+        0
+      ],
+      "id": "876a55c7-c9ab-4059-b2f2-8f347275390b",
+      "name": "提取活动预告信息",
+      "credentials": {
+        "openAiApi": {
+          "id": "izoAKjWUioPMBfK8",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"found\": {{ $json.message.content.found }},\n  \"event\": {{ $json.message.content.event ?? {} }}\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        336,
+        0
+      ],
+      "id": "fb396b48-c02e-4fe8-8aa9-aad103f3958d",
+      "name": "提取结果"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        0,
+        160
+      ],
+      "id": "218fcbf7-2b9d-4875-b642-29ba58ae2110",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "blogs",
+          "mode": "list",
+          "cachedResultName": "blogs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "blog_id": "={{ $json.blog_id }}",
+            "analysis_status": "SUCCESS"
+          },
+          "matchingColumns": [
+            "blog_id"
+          ],
+          "schema": [
+            {
+              "id": "blog_id",
+              "displayName": "blog_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "blog_type",
+              "displayName": "blog_type",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "original_blog_id",
+              "displayName": "original_blog_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "blog_content",
+              "displayName": "blog_content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "blog_link",
+              "displayName": "blog_link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "published_at",
+              "displayName": "published_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "analysis_status",
+              "displayName": "analysis_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        624,
+        160
+      ],
+      "id": "295342be-b35a-4387-8b3a-395cf2566a28",
+      "name": "更新 blog 处理状态",
+      "credentials": {
+        "postgres": {
+          "id": "xr6zqv3EkHfooWn8",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "events",
+          "mode": "list",
+          "cachedResultName": "events"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "blog_id": "={{ $json.blog_id }}",
+            "event_title": "={{ $json.event.event_title }}",
+            "event_time": "={{ $json.event.event_time ?? '' }}",
+            "event_location": "={{ $json.event.event_location ?? '' }}",
+            "event_ticket_time": "={{ $json.event.event_ticket_time ?? '' }}",
+            "event_ticket_location": "={{ $json.event.event_ticket_location ?? '' }}"
+          },
+          "matchingColumns": [
+            "blog_id"
+          ],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "blog_id",
+              "displayName": "blog_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "event_title",
+              "displayName": "event_title",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "event_description",
+              "displayName": "event_description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": true
+            },
+            {
+              "id": "event_time",
+              "displayName": "event_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "event_location",
+              "displayName": "event_location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "event_ticket_time",
+              "displayName": "event_ticket_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "event_ticket_location",
+              "displayName": "event_ticket_location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": false,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        416,
+        272
+      ],
+      "id": "1f2011f5-ef10-4c4d-88fa-76f9091614cd",
+      "name": "插入 event 记录",
+      "credentials": {
+        "postgres": {
+          "id": "xr6zqv3EkHfooWn8",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "blogs",
+          "mode": "list",
+          "cachedResultName": "blogs"
+        },
+        "returnAll": true,
+        "where": {
+          "values": [
+            {
+              "column": "analysis_status",
+              "value": "PENDING"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -208,
+        160
+      ],
+      "id": "567a8d8b-0da4-478a-803c-15b8b9bd5fa5",
+      "name": "查询全部未分析 blog",
+      "credentials": {
+        "postgres": {
+          "id": "xr6zqv3EkHfooWn8",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "aedb4b92-2dca-49d7-b608-f85152702c3b",
+              "leftValue": "={{ $json.found }}",
+              "rightValue": "=",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        208,
+        160
+      ],
+      "id": "96c05a5d-cb90-44e9-9b27-e93f23811231",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -416,
+        160
+      ],
+      "id": "5c8d2fc7-e239-490b-a40d-4a769d6363f3",
+      "name": "被触发"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "UldyA2yJhDX9KIIF",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/UldyA2yJhDX9KIIF",
+          "cachedResultName": "notify_all_subscriber"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        832,
+        160
+      ],
+      "id": "93e599e1-d5e1-4c92-a557-b466daa30361",
+      "name": "进行 notify_all_subscriber"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "提取活动预告信息": {
+      "main": [
+        [
+          {
+            "node": "提取结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "提取结果": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "查询全部未分析 blog": {
+      "main": [
+        [
+          {
+            "node": "提取活动预告信息",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "插入 event 记录",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "更新 blog 处理状态",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "插入 event 记录": {
+      "main": [
+        [
+          {
+            "node": "更新 blog 处理状态",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "被触发": {
+      "main": [
+        [
+          {
+            "node": "查询全部未分析 blog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "更新 blog 处理状态": {
+      "main": [
+        [
+          {
+            "node": "进行 notify_all_subscriber",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Shanghai",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "dqywXz3qVIRtQNSr"
+  },
+  "versionId": "75cd96f7-8ddb-48aa-9cb5-f9a87cce156d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c5d0dcca4148e66d1bc83cbefb42b7271503d4648ab7227fb6a196b83f651058"
+  },
+  "id": "QUZBJOaN3mVg4B4x",
+  "tags": []
+}

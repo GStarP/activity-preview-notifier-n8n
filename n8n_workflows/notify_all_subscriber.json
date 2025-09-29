@@ -1,0 +1,142 @@
+{
+  "name": "notify_all_subscriber",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        0
+      ],
+      "id": "43a91b23-f54d-4808-9566-de590a6e42d0",
+      "name": "被触发"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "subscribers",
+          "mode": "list",
+          "cachedResultName": "subscribers"
+        },
+        "returnAll": true,
+        "where": {
+          "values": [
+            {
+              "column": "is_active",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -192,
+        0
+      ],
+      "id": "37dcc34b-dad4-41ed-a0fc-00e0f4983eec",
+      "name": "查询所有活跃订阅者",
+      "credentials": {
+        "postgres": {
+          "id": "xr6zqv3EkHfooWn8",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "8cv8AdeyfHku89rp",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/8cv8AdeyfHku89rp",
+          "cachedResultName": "notify_subscriber"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "subscriber_id": "={{ $json.subscriber_id }}"
+          },
+          "matchingColumns": [
+            "subscriber_id"
+          ],
+          "schema": [
+            {
+              "id": "subscriber_id",
+              "displayName": "subscriber_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": true,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        16,
+        0
+      ],
+      "id": "30e862de-5f32-490a-a55f-544ea83ce50f",
+      "name": "Call 'notify_subscriber'"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "被触发": {
+      "main": [
+        [
+          {
+            "node": "查询所有活跃订阅者",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "查询所有活跃订阅者": {
+      "main": [
+        [
+          {
+            "node": "Call 'notify_subscriber'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Shanghai",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1,
+    "errorWorkflow": "dqywXz3qVIRtQNSr"
+  },
+  "versionId": "21f1611c-31fc-4022-b69f-5cb893fa161e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c5d0dcca4148e66d1bc83cbefb42b7271503d4648ab7227fb6a196b83f651058"
+  },
+  "id": "UldyA2yJhDX9KIIF",
+  "tags": []
+}

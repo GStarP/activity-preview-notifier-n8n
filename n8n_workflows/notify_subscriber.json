@@ -1,0 +1,585 @@
+{
+  "name": "notify_subscriber",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json\n\nlet email_title = `发现 ${data.events.length} 个活动预告`\nlet email_content = `亲爱的 ${data.nickname}，您关注的以下来源有新的活动预告：\\n`\n\nconst source_item_map = new Map()\ndata.sources.forEach(source => {\n  source_item_map.set(source.source_id, {\n    ...source,\n    events: []\n  })\n})\ndata.events.forEach(event => {\n  if (source_item_map.has(event.source_id)) {\n    source_item_map.get(event.source_id).events.push(event)\n  }\n})\n\nfunction build_item_text(item) {\n  let text = ''\n  text += `=====\\n`\n  text += `👤 ${item.display_name}\\n`\n  text += `=====\\n`\n\n  item.events.forEach(event => {\n    text += build_event_text(event)\n  })\n\n  text += '\\n'\n  \n  return text\n}\n\nfunction build_event_text(event) {\n  let text = ''\n  text += `📅 演出：${event.event_title}\\n`\n  if (event.event_time)\n    text += `⏰ 时间：${event.event_time}\\n`\n  if (event.event_location)\n    text += `📍 地点：${event.event_location}\\n`\n  if (event.event_ticket_time)\n    text += `🎫 售票时间：${event.event_ticket_time}\\n`\n  if (event.event_ticket_location)\n    text += `🎪 购票途径：${event.event_ticket_location}\\n`\n  \n  text += `-----\\n`\n  \n  return text\n}\n\nfor (const item of source_item_map.values()) {\n  email_content += build_item_text(item)\n}\n\nreturn [{\n  json: {\n    email_title,\n    email_content,\n    receiver: data.email\n  }\n}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        272
+      ],
+      "id": "2a8db8ed-a752-438d-8631-831d65bb664c",
+      "name": "构建通知卡片-邮箱"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "subscriber_id",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1344,
+        272
+      ],
+      "id": "e76015c0-e1ce-44d4-adb6-55234009b3de",
+      "name": "通过 notify_all_subscriber 触发"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH subscribed_blogs AS (\n  -- 步骤1: 预先筛选出该订阅者关注的所有 blog_id 和 source_id\n  SELECT\n    bsa.blog_id,\n    bsa.source_id\n  FROM\n    subscriptions AS sub\n  JOIN\n    blog_sources_association AS bsa ON sub.source_id = bsa.source_id\n  WHERE\n    sub.subscriber_id = $1\n)\n-- 步骤2 & 3: 从 events 表中找出匹配的、且未被通知过的事件\nSELECT\n  e.*,\n  sb.source_id\nFROM\n  events AS e\nJOIN\n  subscribed_blogs AS sb ON e.blog_id = sb.blog_id\nWHERE\n  NOT EXISTS (\n    SELECT 1\n    FROM\n      notifications AS n\n    WHERE\n      n.event_id = e.event_id AND n.subscriber_id = $1\n  );",
+        "options": {
+          "queryReplacement": "={{ $json.subscriber_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -928,
+        80
+      ],
+      "id": "dbefe677-f3d1-4a9a-8455-d8498d80bba6",
+      "name": "查询未通知的活动",
+      "credentials": {
+        "postgres": {
+          "id": "xr6zqv3EkHfooWn8",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const source_id_set = new Set()\n\n$input.all().forEach(item => {\n  source_id_set.add(item.json.source_id)\n})\n\nreturn Array.from(source_id_set.values()).map(v => ({\n  json: {\n    source_id: v\n  }\n}))"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -720,
+        -16
+      ],
+      "id": "f961a700-b919-425b-b20c-b9c865dd3d43",
+      "name": "提取所有 source_id"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "sources",
+          "mode": "list",
+          "cachedResultName": "sources"
+        },
+        "returnAll": true,
+        "where": {
+          "values": [
+            {
+              "column": "source_id",
+              "value": "={{ $json.source_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -512,
+        -16
+      ],
+      "id": "2ad4abbc-9d0f-4d2c-97e9-492ee9f8b7fa",
+      "name": "查询 source 信息",
+      "credentials": {
+        "postgres": {
+          "id": "xr6zqv3EkHfooWn8",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 3,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -448,
+        224
+      ],
+      "id": "a8eb7887-d41d-4949-9f56-03a412f1d8db",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "sources",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -304,
+        -16
+      ],
+      "id": "ae043b1c-c6da-4b23-a350-c4d2ed142aaf",
+      "name": "聚合 sources"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "events",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        176
+      ],
+      "id": "626a89b8-1783-4cb7-bb81-f9e143450527",
+      "name": "聚合 events"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "subscribers",
+          "mode": "list",
+          "cachedResultName": "subscribers"
+        },
+        "returnAll": true,
+        "where": {
+          "values": [
+            {
+              "column": "subscriber_id",
+              "value": "={{ $json.subscriber_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1136,
+        272
+      ],
+      "id": "18db5100-c24b-472c-a2b1-f23d47a8e7d2",
+      "name": "查询订阅者信息",
+      "credentials": {
+        "postgres": {
+          "id": "xr6zqv3EkHfooWn8",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "1700066935@qq.com",
+        "toEmail": "={{ $json.receiver }}",
+        "subject": "={{ $json.email_title }}",
+        "emailFormat": "text",
+        "text": "={{ $json.email_content }}",
+        "options": {
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        -16,
+        272
+      ],
+      "id": "1e6e29c8-0ccf-41bd-b486-83f5ef951cbe",
+      "name": "发送邮件通知",
+      "webhookId": "f338b55a-46f0-465e-b105-7a4fb16392e6",
+      "credentials": {
+        "smtp": {
+          "id": "Lpp49vwbWjlZ5FVg",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.accepted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "array",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    },
+                    "id": "26051b3d-198a-457c-8513-4c79a60e9053"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "发送成功"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -720,
+        464
+      ],
+      "id": "47948e38-5c66-4fb9-9a39-58081f464d1c",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 3,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -448,
+        464
+      ],
+      "id": "9394e789-c2f2-470d-92cb-7eb1dc7c4234",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json\nconst subscriber_event_list = []\n\ndata.events.forEach(event => {\n  subscriber_event_list.push({\n    json: {\n      event_id: event.event_id,\n      subscriber_id: data.subscriber_id\n    }\n  })\n})\n\nreturn subscriber_event_list"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        480
+      ],
+      "id": "f023375e-3c7a-40b4-be4b-efd5625f0d3e",
+      "name": "适配 Postgre 输出列表"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "notifications",
+          "mode": "list",
+          "cachedResultName": "notifications"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_id": "={{ $json.event_id }}",
+            "subscriber_id": "={{ $json.subscriber_id }}"
+          },
+          "matchingColumns": [
+            "event_id",
+            "subscriber_id"
+          ],
+          "schema": [
+            {
+              "id": "notification_id",
+              "displayName": "notification_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subscriber_id",
+              "displayName": "subscriber_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": false,
+              "removed": true
+            },
+            {
+              "id": "sent_at",
+              "displayName": "sent_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": false,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "queryBatching": "transaction"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -16,
+        480
+      ],
+      "id": "1a080757-1abb-454f-a074-ae871acee5cc",
+      "name": "记录通知结果",
+      "credentials": {
+        "postgres": {
+          "id": "xr6zqv3EkHfooWn8",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "通过 notify_all_subscriber 触发": [
+      {
+        "json": {
+          "subscriber_id": 1
+        }
+      }
+    ]
+  },
+  "connections": {
+    "通过 notify_all_subscriber 触发": {
+      "main": [
+        [
+          {
+            "node": "查询订阅者信息",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "查询未通知的活动": {
+      "main": [
+        [
+          {
+            "node": "提取所有 source_id",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "聚合 events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "提取所有 source_id": {
+      "main": [
+        [
+          {
+            "node": "查询 source 信息",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "查询 source 信息": {
+      "main": [
+        [
+          {
+            "node": "聚合 sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "聚合 sources": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "聚合 events": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "构建通知卡片-邮箱",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "查询订阅者信息": {
+      "main": [
+        [
+          {
+            "node": "查询未通知的活动",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "构建通知卡片-邮箱": {
+      "main": [
+        [
+          {
+            "node": "发送邮件通知",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "发送邮件通知": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "适配 Postgre 输出列表",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "适配 Postgre 输出列表": {
+      "main": [
+        [
+          {
+            "node": "记录通知结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Shanghai",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1,
+    "errorWorkflow": "dqywXz3qVIRtQNSr"
+  },
+  "versionId": "e4f0b5cb-e462-481f-b991-16d299c46d6b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c5d0dcca4148e66d1bc83cbefb42b7271503d4648ab7227fb6a196b83f651058"
+  },
+  "id": "8cv8AdeyfHku89rp",
+  "tags": []
+}

@@ -1,0 +1,478 @@
+{
+  "name": "crawl_weibo_user",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 3,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        0,
+        176
+      ],
+      "id": "049a5520-3607-4efc-9f96-6a7937d933eb",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const blogs = []\n\n$input.all().forEach(item => {\n  const source_id = item.json.source_id\n  for (const card of item.json.data.cards) {\n    const mblog = card.mblog\n    if (!mblog) continue\n\n    const lastPublishedAt = new Date(item.json.latest_published_at)\n    const publishedAt = new Date(mblog.created_at)\n    if (lastPublishedAt.valueOf() >= publishedAt.valueOf()) continue\n    \n    blogs.push({\n      source_id,\n      original_blog_id: mblog.id,\n      blog_content: mblog.text,\n      blog_link: `https://m.weibo.cn/detail/${mblog.id}`,\n      published_at: publishedAt.toISOString()\n    })\n  }\n});\n\n\n  \nreturn [{\n  json: {\n    blogs\n  }\n}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        192
+      ],
+      "id": "67de7741-7c23-4f18-b938-cd4875234778",
+      "name": "处理微博数据"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "blogs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        0,
+        432
+      ],
+      "id": "a0a9fffc-afe5-4ead-b858-64c241468a90",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.blogs }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "array",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    },
+                    "id": "fb2c64ad-2b78-4a23-a6ff-e670b5e0ff4c"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "有新微博"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        416,
+        192
+      ],
+      "id": "6fb23b5d-4bb6-4c70-af61-0528d08a3a3f",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "url": "https://m.weibo.cn/api/container/getIndex",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={\n  \"type\": \"uid\",\n  \"value\": \"{{ $json.source_info }}\",\n  \"containerid\": \"107603{{ $json.source_info }}\"\n} ",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "{\n  \"accept\": \"application/json, text/plain, */*\",\n  \"mweibo-pwa\": \"1\",\n  \"priority\": \"u=1, i\",\n  \"referer\": \"https://m.weibo.cn\",\n  \"sec-ch-ua\": \"\\\"Not;A=Brand\\\";v=\\\"99\\\", \\\"Google Chrome\\\";v=\\\"139\\\", \\\"Chromium\\\";v=\\\"139\\\"\",\n  \"sec-ch-ua-mobile\": \"?0\",\n  \"sec-ch-ua-platform\": \"\\\"Windows\\\"\",\n  \"sec-fetch-dest\": \"empty\",\n  \"sec-fetch-mode\": \"cors\",\n  \"sec-fetch-site\": \"same-origin\",\n  \"user-agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36\",\n  \"x-requested-with\": \"XMLHttpRequest\",\n  \"cookie\": \"_T_WM=35437420401; WEIBOCN_FROM=1110006030; XSRF-TOKEN=8385f6; SCF=AmGskR4VLTXpmTw3wSxd01izyUg0BNgMrefLYfUmC1KHOX-FNH9yXcfJq0neKg7i0mu0eDuJ_2zDk0mxu0wdYhs.; SUB=_2A25Fq75zDeRhGeVM61ER9SzMzz6IHXVmyL-7rDV6PUJbktAbLRXgkW1NTMfpFjNz-BqObPAAZ-gTy3-Ojuxqyw2F; SUBP=0033WrSXqPxfM725Ws9jqgMF55529P9D9WWdNpbBdIkg0K3fwhicHPH-5NHD95Q0eo50eh-EehBEWs4Dqcj.i--ci-zpiKLsi--fiKLsiKy8i--fi-82i-2Xi--Ni-8hiKLF; SSOLoginState=1756352035; ALF=1758944035; MLOGIN=1; mweibo_short_token=560945768e; M_WEIBOCN_PARAMS=oid%3D5172012881806552%26luicode%3D10000011%26lfid%3D1076032266537042%26fid%3D1005052266537042%26uicode%3D10000011\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -416,
+        96
+      ],
+      "id": "286fa534-80b2-410f-8c75-1992df96576e",
+      "name": "获取最近微博（需要 cookie）"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "sources",
+          "mode": "list",
+          "cachedResultName": "sources"
+        },
+        "returnAll": true,
+        "where": {
+          "values": [
+            {
+              "column": "is_active",
+              "value": "true"
+            },
+            {
+              "column": "source_type",
+              "value": "WEIBO_USER"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -624,
+        208
+      ],
+      "id": "8ca2f1b9-8bee-4f63-a44d-9e14cdd8550b",
+      "name": "读取全部微博用户",
+      "credentials": {
+        "postgres": {
+          "id": "xr6zqv3EkHfooWn8",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  COALESCE(\n    (\n      SELECT\n        MAX(b.published_at)\n      FROM\n        public.blog_sources_association bsa\n      JOIN\n        public.blogs b ON bsa.blog_id = b.blog_id\n      WHERE\n        bsa.source_id = $1\n    ),\n    '1970-01-01 00:00:00+00'\n  ) AS latest_published_at;",
+        "options": {
+          "queryReplacement": "={{ $json.source_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -416,
+        320
+      ],
+      "id": "dec3caf2-3bd5-4a20-993c-7ce7b1da8316",
+      "name": "获取微博用户最近微博发布时间",
+      "credentials": {
+        "postgres": {
+          "id": "xr6zqv3EkHfooWn8",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.blogs (blog_type, original_blog_id, blog_content, blog_link, published_at)\nVALUES ('WEIBO', $1, $2, $3, $4)\nON CONFLICT (blog_type, original_blog_id) DO NOTHING;\n\nINSERT INTO public.blog_sources_association (blog_id, source_id)\nSELECT blog_id, $5 FROM public.blogs WHERE blog_type='WEIBO' AND original_blog_id=$1\nON CONFLICT (blog_id, source_id) DO NOTHING;",
+        "options": {
+          "queryBatching": "transaction",
+          "queryReplacement": "={{ $json.original_blog_id }},{{ $json.blog_content}},{{ $json.blog_link }},{{ $json.published_at }},{{ $json.source_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        208,
+        432
+      ],
+      "id": "7098ff2a-70f0-4d4f-a43e-6fe5d51904c8",
+      "name": "存 blog 及 blog-source 关系",
+      "credentials": {
+        "postgres": {
+          "id": "xr6zqv3EkHfooWn8",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ok }}",
+                    "rightValue": 1,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    },
+                    "id": "1eca6b3f-7875-4841-8715-9664e61ab579"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "爬取成功"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0b1ec0c4-f827-43ed-acde-c5fff15eb602",
+                    "leftValue": "={{ $json.ok }}",
+                    "rightValue": 1,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "爬取失败"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -208,
+        96
+      ],
+      "id": "d40dfa6f-e4ac-4130-9c83-63582e0ef230",
+      "name": "Switch1"
+    },
+    {
+      "parameters": {
+        "errorMessage": "爬取微博用户主页失败"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "9b86b1b4-c2e1-4f42-a7a4-336b7b6788d8",
+      "name": "Stop and Error"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "QUZBJOaN3mVg4B4x",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/QUZBJOaN3mVg4B4x",
+          "cachedResultName": "analyse_blog"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        416,
+        432
+      ],
+      "id": "bfba1510-b324-4a53-9ab0-7360ee4b92af",
+      "name": "进行 analyse_blog",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 18
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -832,
+        208
+      ],
+      "id": "2b70b9cc-26ca-4b87-ab93-c6f8e0572101",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "处理微博数据",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "处理微博数据": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "存 blog 及 blog-source 关系",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "获取最近微博（需要 cookie）": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "读取全部微博用户": {
+      "main": [
+        [
+          {
+            "node": "获取微博用户最近微博发布时间",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "获取最近微博（需要 cookie）",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "获取微博用户最近微博发布时间": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "存 blog 及 blog-source 关系": {
+      "main": [
+        [
+          {
+            "node": "进行 analyse_blog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "读取全部微博用户",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "dqywXz3qVIRtQNSr",
+    "timezone": "Asia/Shanghai",
+    "executionTimeout": -1
+  },
+  "versionId": "e356d0fc-680a-4256-91f9-7fa5bb722d02",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c5d0dcca4148e66d1bc83cbefb42b7271503d4648ab7227fb6a196b83f651058"
+  },
+  "id": "MuWHNPmuvGyR0qPC",
+  "tags": []
+}

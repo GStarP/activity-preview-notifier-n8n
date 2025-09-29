@@ -1,0 +1,68 @@
+{
+  "name": "error_notify",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "7bb429c5-28ac-4d72-9855-40ee59215791",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "fromEmail": "1700066935@qq.com",
+        "toEmail": "1700066935@qq.com",
+        "subject": "=ActivityPreviewNotifier 工作流出错： {{ $json.workflow.name }}",
+        "html": "=<a href=\"{{ $json.execution.url }}\" target=\"_blank\">点击前往</a>\n<p></p>\n<pre>{{ JSON.stringify($json) }}</pre>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "0f7873c5-2d5f-4f5c-a6f6-d0b7e27f8d09",
+      "name": "Send email",
+      "webhookId": "81d42883-904b-43c0-853f-b3ed6a8d3ec0",
+      "credentials": {
+        "smtp": {
+          "id": "Lpp49vwbWjlZ5FVg",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Shanghai",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1
+  },
+  "versionId": "d6786030-4c8e-4015-852d-9939bbc00346",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c5d0dcca4148e66d1bc83cbefb42b7271503d4648ab7227fb6a196b83f651058"
+  },
+  "id": "dqywXz3qVIRtQNSr",
+  "tags": []
+}
